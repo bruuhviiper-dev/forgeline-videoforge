@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import '../../core/common/app_state.dart';
+import '../../core/video/video_processor.dart';
 import '../../core/billing/purchase_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/video_model.dart';
@@ -235,12 +235,7 @@ class _JobCardState extends State<_JobCard> {
         widget.job.outputFormat == 'aac';
     if (isAudio) return;
     final path = widget.job.outputPath ?? widget.job.sourcePath;
-    final data = await VideoThumbnail.thumbnailData(
-      video: path,
-      imageFormat: ImageFormat.JPEG,
-      maxWidth: 128,
-      quality: 50,
-    );
+    final data = await VideoProcessor.generateThumbnail(path, maxWidth: 128);
     if (mounted) setState(() => _thumb = data);
   }
 

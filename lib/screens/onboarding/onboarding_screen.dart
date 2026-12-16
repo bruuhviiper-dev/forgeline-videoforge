@@ -25,7 +25,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _OnboardingPage(
       icon: Icons.swap_horiz_rounded,
       title: 'Convert Any Format',
-      subtitle: 'MP4, WebM, MKV, MP3 and more. Pick your format, adjust quality, done.',
+      subtitle: 'Convert to MP4 or extract audio as AAC. No watermark, no cloud upload.',
     ),
     _OnboardingPage(
       icon: Icons.wifi_off_rounded,

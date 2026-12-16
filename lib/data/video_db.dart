@@ -10,28 +10,31 @@ class VideoDb {
     return _db!;
   }
 
-  static Future<Database> _open() => openDatabase(
-    join(await getDatabasesPath(), 'videoforge.db'),
-    version: 1,
-    onCreate: (db, _) => db.execute('''
-      CREATE TABLE jobs(
-        id TEXT PRIMARY KEY,
-        source_path TEXT NOT NULL,
-        output_path TEXT,
-        operation TEXT NOT NULL,
-        output_format TEXT NOT NULL DEFAULT 'mp4',
-        quality_percent INTEGER,
-        trim_start REAL,
-        trim_end REAL,
-        speed_factor REAL,
-        remove_audio INTEGER DEFAULT 0,
-        created_at INTEGER NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pending',
-        output_size_bytes INTEGER,
-        source_size_bytes INTEGER
-      )
-    '''),
-  );
+  static Future<Database> _open() async {
+    final path = join(await getDatabasesPath(), 'videoforge.db');
+    return openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, _) => db.execute('''
+        CREATE TABLE jobs(
+          id TEXT PRIMARY KEY,
+          source_path TEXT NOT NULL,
+          output_path TEXT,
+          operation TEXT NOT NULL,
+          output_format TEXT NOT NULL DEFAULT 'mp4',
+          quality_percent INTEGER,
+          trim_start REAL,
+          trim_end REAL,
+          speed_factor REAL,
+          remove_audio INTEGER DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          output_size_bytes INTEGER,
+          source_size_bytes INTEGER
+        )
+      '''),
+    );
+  }
 
   static Future<void> insert(VideoJob job) async {
     final d = await db;

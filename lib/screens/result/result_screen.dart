@@ -1,12 +1,11 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import '../../core/common/app_state.dart';
+import '../../core/video/video_processor.dart';
 import '../../core/billing/purchase_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/video_model.dart';
@@ -22,8 +21,6 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   Uint8List? _thumb;
-  bool _saved = false;
-
   @override
   void initState() {
     super.initState();
@@ -31,24 +28,19 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Future<void> _init() async {
-    // Save to DB and increment daily ops
     await VideoDb.insert(widget.job);
+    if (!mounted) return;
     final purchase = context.read<PurchaseService>();
     if (!purchase.isPro) {
+      if (!mounted) return;
       await context.read<AppState>().incrementOps();
     }
-    _saved = true;
 
     // Load thumbnail for video outputs
     final isAudio = widget.job.outputFormat == 'mp3' ||
         widget.job.outputFormat == 'aac';
     if (!isAudio && widget.job.outputPath != null) {
-      final data = await VideoThumbnail.thumbnailData(
-        video: widget.job.outputPath!,
-        imageFormat: ImageFormat.JPEG,
-        maxWidth: 400,
-        quality: 80,
-      );
+      final data = await VideoProcessor.generateThumbnail(widget.job.outputPath!, maxWidth: 400);
       if (mounted) setState(() => _thumb = data);
     }
   }

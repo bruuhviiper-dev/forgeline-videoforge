@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'package:ffmpeg_kit_flutter_min_gpl/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_min_gpl/return_code.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/video_model.dart';
 
 class VideoProcessor {
+  static const _channel = MethodChannel('com.forgelinelabs.videoforge/processor');
   static const _uuid = Uuid();
 
   static Future<String> _outputPath(String ext) async {
@@ -15,94 +15,68 @@ class VideoProcessor {
     return '${out.path}/${_uuid.v4()}.$ext';
   }
 
-  // 100% quality → CRF 18 (highest quality), 1% → CRF 35 (smallest file)
-  static int _qualityToCrf(int quality) =>
-      (35 - ((quality / 100) * 17)).round().clamp(18, 35);
+  static Future<Uint8List?> generateThumbnail(String videoPath, {int maxWidth = 320}) async {
+    try {
+      final bytes = await _channel.invokeMethod<Uint8List>('thumbnail', {
+        'path': videoPath,
+        'maxWidth': maxWidth,
+      });
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<VideoJob> process(VideoJob job) async {
-    final isAudio = job.outputFormat == 'mp3' || job.outputFormat == 'aac';
-    final ext = isAudio ? job.outputFormat : job.outputFormat;
-    final output = await _outputPath(ext);
-    final cmd = _buildCommand(job, output);
-
-    final session = await FFmpegKit.execute(cmd);
-    final rc = await session.getReturnCode();
-
-    if (!ReturnCode.isSuccess(rc)) {
-      final log = await session.getFailStackTrace();
-      throw Exception('FFmpeg failed: $log');
-    }
-
-    final outFile = File(output);
-    final size = outFile.existsSync() ? await outFile.length() : 0;
-    return job.copyWith(status: 'done', outputPath: output, outputSizeBytes: size);
-  }
-
-  static String _buildCommand(VideoJob job, String output) {
     final src = job.sourcePath;
     final isAudio = job.outputFormat == 'mp3' || job.outputFormat == 'aac';
+    final ext = isAudio ? 'm4a' : 'mp4';
+    final dst = await _outputPath(ext);
 
-    if (isAudio) {
-      final codec = job.outputFormat == 'mp3' ? 'libmp3lame' : 'aac';
-      return '-i "$src" -vn -c:a $codec -b:a 192k "$output"';
+    switch (job.operation) {
+      case 'compress':
+        await _channel.invokeMethod('compress', {
+          'src': src,
+          'dst': dst,
+          'quality': job.qualityPercent ?? 65,
+          'removeAudio': job.removeAudio,
+        });
+
+      case 'convert':
+        if (isAudio) {
+          await _channel.invokeMethod('extractAudio', {
+            'src': src,
+            'dst': dst,
+          });
+        } else {
+          await _channel.invokeMethod('remux', {
+            'src': src,
+            'dst': dst,
+            'removeAudio': false,
+          });
+        }
+
+      case 'trim':
+        await _channel.invokeMethod('trim', {
+          'src': src,
+          'dst': dst,
+          'start': job.trimStart ?? 0.0,
+          'end': job.trimEnd ?? 0.0,
+        });
+
+      case 'speed':
+        await _channel.invokeMethod('speed', {
+          'src': src,
+          'dst': dst,
+          'factor': job.speedFactor ?? 1.0,
+        });
+
+      default:
+        throw Exception('Unknown operation: ${job.operation}');
     }
 
-    final crf = _qualityToCrf(job.qualityPercent ?? 65);
-
-    // Build trim args (placed before input for fast seek when possible)
-    final trimArgs = StringBuffer();
-    if (job.trimStart != null && job.trimStart! > 0) {
-      trimArgs.write('-ss ${job.trimStart} ');
-    }
-    if (job.trimEnd != null) {
-      final dur = job.trimEnd! - (job.trimStart ?? 0);
-      trimArgs.write('-t ${dur.toStringAsFixed(3)} ');
-    }
-
-    // Build filter_complex for speed
-    final hasSpeed = job.speedFactor != null && (job.speedFactor! - 1.0).abs() > 0.01;
-    final audioSection = job.removeAudio ? '-an' : '-c:a aac -b:a 128k';
-
-    if (hasSpeed && !job.removeAudio) {
-      final filter = _speedFilter(job.speedFactor!);
-      switch (job.outputFormat) {
-        case 'webm':
-          return '-i "$src" ${trimArgs}-filter_complex "$filter" -map "[v]" -map "[a]" '
-              '-c:v libvpx-vp9 -crf $crf -b:v 0 -c:a libopus "$output"';
-        case 'mkv':
-          return '-i "$src" ${trimArgs}-filter_complex "$filter" -map "[v]" -map "[a]" '
-              '-c:v libx264 -crf $crf -preset fast -f matroska "$output"';
-        default:
-          return '-i "$src" ${trimArgs}-filter_complex "$filter" -map "[v]" -map "[a]" '
-              '-c:v libx264 -crf $crf -preset fast "$output"';
-      }
-    }
-
-    switch (job.outputFormat) {
-      case 'webm':
-        return '-i "$src" ${trimArgs}-c:v libvpx-vp9 -crf $crf -b:v 0 '
-            '-c:a libopus $audioSection "$output"';
-      case 'mkv':
-        return '-i "$src" ${trimArgs}-c:v libx264 -crf $crf -preset fast '
-            '$audioSection -f matroska "$output"';
-      default: // mp4
-        return '-i "$src" ${trimArgs}-c:v libx264 -crf $crf -preset fast '
-            '$audioSection "$output"';
-    }
-  }
-
-  // Returns filter_complex string for speed adjustment.
-  // atempo only supports 0.5–2.0; chain for values outside that range.
-  static String _speedFilter(double spd) {
-    final vpts = (1.0 / spd).toStringAsFixed(6);
-    final String aTempo;
-    if (spd >= 0.5 && spd <= 2.0) {
-      aTempo = 'atempo=${spd.toStringAsFixed(4)}';
-    } else if (spd > 2.0) {
-      aTempo = 'atempo=2.0,atempo=${(spd / 2).toStringAsFixed(4)}';
-    } else {
-      aTempo = 'atempo=0.5,atempo=${(spd * 2).toStringAsFixed(4)}';
-    }
-    return '[0:v]setpts=${vpts}*PTS[v];[0:a]$aTempo[a]';
+    final outFile = File(dst);
+    final size = outFile.existsSync() ? await outFile.length() : 0;
+    return job.copyWith(status: 'done', outputPath: dst, outputSizeBytes: size);
   }
 }

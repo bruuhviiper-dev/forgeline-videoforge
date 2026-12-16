@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/common/app_state.dart';
 import '../../core/billing/purchase_service.dart';
@@ -35,13 +34,12 @@ class _EditorScreenState extends State<EditorScreen>
 
   // Trim tab state
   double _trimStart = 0;
-  double _trimEnd = 60; // updated when duration known
-  double _videoDuration = 60;
+  double _trimEnd = 60;
+  final double _videoDuration = 60;
 
   // Speed tab state
   double _speedFactor = 1.0;
 
-  static const _formats = ['mp4', 'webm', 'mkv', 'mp3', 'aac'];
   static const _uuid = Uuid();
 
   @override
@@ -52,12 +50,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Future<void> _loadThumb() async {
-    final data = await VideoThumbnail.thumbnailData(
-      video: widget.sourcePath,
-      imageFormat: ImageFormat.JPEG,
-      maxWidth: 320,
-      quality: 70,
-    );
+    final data = await VideoProcessor.generateThumbnail(widget.sourcePath, maxWidth: 320);
     if (mounted) setState(() => _thumb = data);
   }
 
@@ -176,8 +169,6 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Edit Video'),
@@ -352,7 +343,7 @@ class _CompressTab extends StatelessWidget {
                 title: Text('Remove audio track',
                     style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
                 value: removeAudio,
-                activeColor: AppColors.forgeViolet,
+                activeThumbColor: AppColors.forgeViolet,
                 onChanged: onRemoveAudioChanged,
                 contentPadding: EdgeInsets.zero,
               ),
@@ -376,11 +367,8 @@ class _ConvertTab extends StatelessWidget {
   });
 
   static const _formats = [
-    ('mp4', 'MP4', false),
-    ('webm', 'WebM', false),
-    ('mkv', 'MKV', false),
-    ('mp3', 'MP3', true),
-    ('aac', 'AAC', true),
+    ('mp4', 'MP4 (video)', false),
+    ('aac', 'AAC audio (.m4a)', true),
   ];
 
   @override
@@ -464,7 +452,6 @@ class _TrimTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (!isPro) {
       return _ProGate(
         thumb: thumb,

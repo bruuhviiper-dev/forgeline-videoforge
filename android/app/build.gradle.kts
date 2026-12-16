@@ -58,11 +58,7 @@ android {
         jniLibs { useLegacyPackaging = true }
     }
 
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDir(layout.buildDirectory.dir("intermediates/flutter/release/jniLibs"))
-        }
-    }
+
 }
 
 kotlin {

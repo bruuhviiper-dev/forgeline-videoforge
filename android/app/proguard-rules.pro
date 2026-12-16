@@ -5,4 +5,3 @@
 -keep class androidx.work.** { *; }
 -keep class androidx.room.** { *; }
 -keep class androidx.startup.** { *; }
--keep class com.arthenica.ffmpegkit.** { *; }

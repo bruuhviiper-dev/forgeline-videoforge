@@ -158,7 +158,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     'Unlimited exports per day',
     'No file size limit',
     'Trim & Speed control',
-    'All formats — MP4, WebM, MKV, MP3, AAC',
+    'Convert to MP4 & extract AAC audio',
     'Audio extraction & removal',
   ];
 }
