@@ -1,0 +1,8 @@
+-keep class androidx.lifecycle.** { *; }
+-keep class com.android.billingclient.** { *; }
+-keep class com.google.android.play.** { *; }
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
+-keep class androidx.work.** { *; }
+-keep class androidx.room.** { *; }
+-keep class androidx.startup.** { *; }
+-keep class com.arthenica.ffmpegkit.** { *; }
