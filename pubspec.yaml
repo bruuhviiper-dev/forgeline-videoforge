@@ -28,6 +28,10 @@ dependencies:
   url_launcher: ^6.3.1
   in_app_review: ^2.0.9
 
+dependency_overrides:
+  file_picker:
+    path: ./local_packages/file_picker
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
