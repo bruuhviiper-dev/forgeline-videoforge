@@ -1,7 +1,12 @@
--keep class androidx.lifecycle.** { *; }
+﻿-keep class androidx.lifecycle.** { *; }
 -keep class com.android.billingclient.** { *; }
 -keep class com.google.android.play.** { *; }
 -dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
 -keep class androidx.work.** { *; }
 -keep class androidx.room.** { *; }
 -keep class androidx.startup.** { *; }
+# Reduce R8 memory: keep ads SDK classes to avoid deep analysis
+-keep class com.google.ads.** { *; }
+-keep class com.google.android.gms.ads.** { *; }
+-dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.ads.**
