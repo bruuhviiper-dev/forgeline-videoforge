@@ -1,10 +1,14 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'entitlement.dart';
 
 class PurchaseService extends ChangeNotifier {
-  static const String productPro      = 'videoforge_pro';
+  static const List<String> subscriptionIds = [
+    'videoforge_weekly',
+    'videoforge_monthly',
+    'videoforge_annual',
+  ];
   static const String productLifetime = 'videoforge_pro_lifetime';
 
   Entitlement _entitlement = const Entitlement.free();
@@ -26,8 +30,12 @@ class PurchaseService extends ChangeNotifier {
   }
 
   Future<void> _loadProducts() async {
-    final res = await InAppPurchase.instance.queryProductDetails({productPro, productLifetime});
+    final ids = {...subscriptionIds, productLifetime};
+    final res = await InAppPurchase.instance.queryProductDetails(ids);
     _products = res.productDetails;
+    if (kDebugMode && res.notFoundIDs.isNotEmpty) {
+      print('[PurchaseService] not found: ${r'$'}{res.notFoundIDs}');
+    }
   }
 
   void _onPurchaseUpdate(List<PurchaseDetails> purchases) {
@@ -36,7 +44,7 @@ class PurchaseService extends ChangeNotifier {
         _grantPro(p.productID);
         if (p.pendingCompletePurchase) InAppPurchase.instance.completePurchase(p);
       } else if (p.status == PurchaseStatus.error) {
-        if (kDebugMode) print('[PurchaseService] error: ${p.error}');
+        if (kDebugMode) print('[PurchaseService] error: ${r'$'}{p.error}');
       }
     }
   }
@@ -52,7 +60,11 @@ class PurchaseService extends ChangeNotifier {
 
   Future<void> purchase(ProductDetails product) async {
     final param = PurchaseParam(productDetails: product);
-    await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
+    if (product.id == productLifetime) {
+      await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
+    } else {
+      await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
+    }
   }
 
   Future<void> restore() => InAppPurchase.instance.restorePurchases();
