@@ -9,6 +9,7 @@ class PurchaseService extends ChangeNotifier {
     'videoforge_monthly',
     'videoforge_annual',
   ];
+  static const String productPro = 'videoforge_annual';
   static const String productLifetime = 'videoforge_pro_lifetime';
 
   Entitlement _entitlement = const Entitlement.free();
